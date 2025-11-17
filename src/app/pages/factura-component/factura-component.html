@@ -1,0 +1,230 @@
+<!-- Navbar -->
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4">
+  <div class="container-fluid">
+    <span class="navbar-brand">API Facturas</span>
+
+    <div class="d-flex">
+      <button class="btn btn-outline-light btn-sm" (click)="logout()">Cerrar sesión</button>
+    </div>
+  </div>
+</nav>
+
+<div class="container">
+  <div class="row">
+
+    <!-- Columna izquierda: lista de facturas -->
+    <div class="col-md-5 mb-4">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h5 class="mb-0">Facturas</h5>
+        <button
+          class="btn btn-sm btn-primary"
+          (click)="openCrearModal(crearFacturaModal)">
+          Nueva factura
+        </button>
+      </div>
+
+      <div *ngIf="errorMessage" class="alert alert-danger py-2">
+        {{ errorMessage }}
+      </div>
+
+      <div class="list-group">
+        <button
+          *ngFor="let f of facturas"
+          type="button"
+          class="list-group-item list-group-item-action d-flex justify-content-between align-items-center"
+          (click)="openDetalleModal(f, detalleFacturaModal)">
+          <div>
+            <div class="fw-bold">{{ f.correlativo }}</div>
+            <small class="text-muted">{{ f.nombre }} - {{ f.nit }}</small><br>
+            <small class="text-muted">{{ f.fecha | date }}</small>
+          </div>
+          <div class="text-end">
+            <div class="fw-bold">
+              {{ f.total | currency:'GTQ':'symbol':'1.2-2' }}
+            </div>
+            <button
+              class="btn btn-sm btn-outline-secondary mt-1 me-1"
+              (click)="openEditarModal(f, crearFacturaModal); $event.stopPropagation()">
+              Editar
+            </button>
+            <button
+              class="btn btn-sm btn-outline-danger mt-1"
+              (click)="eliminarFactura(f.id); $event.stopPropagation()">
+              Eliminar
+            </button>
+          </div>
+        </button>
+
+        <div *ngIf="facturas.length === 0" class="text-muted text-center py-3">
+          No hay facturas registradas.
+        </div>
+      </div>
+    </div>
+
+    <!-- Columna derecha: info / ayuda -->
+    <div class="col-md-7 mb-4">
+      <div class="card shadow-sm">
+        <div class="card-body">
+          <h5 class="card-title">Instrucciones</h5>
+          <p class="card-text">
+            Usa el botón <strong>"Nueva factura"</strong> para registrar una factura con su detalle.<br>
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Crear factura -->
+<ng-template #crearFacturaModal let-modal>
+  <div class="modal-header">
+    <h5 class="modal-title">Nueva factura</h5>
+    <button type="button" class="btn-close" aria-label="Close" (click)="modal.dismiss()"></button>
+  </div>
+
+  <form [formGroup]="createForm" (ngSubmit)="crearFactura(modal)">
+    <div class="modal-body">
+      <div class="row">
+        <div class="col-md-6 mb-2">
+          <label class="form-label">NIT</label>
+          <input type="text" class="form-control" formControlName="nit">
+        </div>
+
+        <div class="col-md-6 mb-2">
+          <label class="form-label">Nombre</label>
+          <input type="text" class="form-control" formControlName="nombre">
+        </div>
+
+        <div class="col-md-6 mb-2">
+          <label class="form-label">Fecha</label>
+          <input type="date" class="form-control" formControlName="fecha">
+        </div>
+
+        <div class="col-md-6 mb-2">
+          <label class="form-label">Correlativo</label>
+          <input type="text" class="form-control" formControlName="correlativo">
+        </div>
+      </div>
+
+      <hr>
+
+      <h6>Detalle</h6>
+
+      <div formArrayName="detalles">
+        <div
+          class="row align-items-end mb-2"
+          *ngFor="let detCtrl of detalles.controls; let i = index"
+          [formGroupName]="i"
+        >
+          <div class="col-md-5 mb-2">
+            <label class="form-label">Producto</label>
+            <input type="text" class="form-control" formControlName="producto">
+          </div>
+
+          <div class="col-md-3 mb-2">
+            <label class="form-label">Cantidad</label>
+            <input type="number" class="form-control" formControlName="cantidad">
+          </div>
+
+          <div class="col-md-3 mb-2">
+            <label class="form-label">Monto total línea</label>
+            <input
+              type="number"
+              step="0.01"
+              class="form-control"
+              formControlName="lineaTotal">
+          </div>
+
+          <div class="col-md-1 mb-2 text-end">
+            <button
+              type="button"
+              class="btn btn-outline-danger btn-sm"
+              *ngIf="detalles.length > 1"
+              (click)="removeDetalle(i)">
+              &times;
+            </button>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          class="btn btn-outline-primary btn-sm"
+          (click)="addDetalle()">
+          + Agregar producto
+        </button>
+      </div>
+
+      <div *ngIf="errorMessage" class="alert alert-danger py-2">
+        {{ errorMessage }}
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" class="btn btn-outline-secondary" (click)="modal.dismiss()">Cancelar</button>
+      <button
+        type="submit"
+        class="btn btn-primary"
+        [disabled]="loading || createForm.invalid">
+        <span *ngIf="!loading">Guardar</span>
+        <span *ngIf="loading" class="spinner-border spinner-border-sm"></span>
+      </button>
+    </div>
+  </form>
+</ng-template>
+
+<!-- MODAL: Detalle factura -->
+<ng-template #detalleFacturaModal let-modal>
+  <div class="modal-header">
+    <h5 class="modal-title">
+      Detalle factura
+      <span *ngIf="selectedInvoice"> - {{ selectedInvoice.correlativo }}</span>
+    </h5>
+    <button type="button" class="btn-close" aria-label="Close" (click)="modal.dismiss()"></button>
+  </div>
+
+  <div class="modal-body" *ngIf="selectedInvoice; else loadingDetalle">
+    <div class="mb-2">
+      <strong>NIT:</strong> {{ selectedInvoice.nit }}<br>
+      <strong>Nombre:</strong> {{ selectedInvoice.nombre }}<br>
+      <strong>Fecha:</strong> {{ selectedInvoice.fecha | date }}<br>
+      <strong>Correlativo:</strong> {{ selectedInvoice.correlativo }}<br>
+    </div>
+
+    <hr>
+
+    <h6>Detalle de productos</h6>
+    <table class="table table-sm">
+      <thead>
+      <tr>
+        <th>Producto</th>
+        <th class="text-end">Cantidad</th>
+        <th class="text-end">Monto línea</th>
+      </tr>
+      </thead>
+      <tbody>
+      <tr *ngFor="let d of selectedInvoice.detalles">
+        <td>{{ d.producto }}</td>
+        <td class="text-end">{{ d.cantidad }}</td>
+        <td class="text-end">{{ d.lineaTotal | currency:'GTQ':'symbol':'1.2-2' }}</td>
+      </tr>
+      </tbody>
+    </table>
+
+    <div class="text-end mt-2">
+      <strong>Total factura:</strong>
+      <span class="fs-5">
+        {{ selectedInvoice.total | currency:'GTQ':'symbol':'1.2-2' }}
+      </span>
+    </div>
+  </div>
+
+  <ng-template #loadingDetalle>
+    <div class="modal-body">
+      Cargando detalle...
+    </div>
+  </ng-template>
+
+  <div class="modal-footer">
+    <button type="button" class="btn btn-primary" (click)="modal.close()">Cerrar</button>
+  </div>
+</ng-template>
